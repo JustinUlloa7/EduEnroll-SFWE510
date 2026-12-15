@@ -38,3 +38,6 @@ build/
 .classpath
 .project
 .DS_Store
+
+# Local JWT keys
+.secrets/

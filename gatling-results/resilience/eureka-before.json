@@ -1,0 +1,14 @@
+[
+  {
+    "id": "course-service:6db0240a1eb8:8081",
+    "status": "UP"
+  },
+  {
+    "id": "course-service:bcf5631d2a9a:8081",
+    "status": "UP"
+  },
+  {
+    "id": "course-service:e54f7c67e852:8081",
+    "status": "UP"
+  }
+]

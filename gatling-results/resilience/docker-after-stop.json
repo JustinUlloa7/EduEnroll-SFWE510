@@ -1,0 +1,62 @@
+[
+  {
+    "Service": "api-gateway",
+    "Name": "eduenroll-phase2-api-gateway-1",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "auth-db",
+    "Name": "eduenroll-phase2-auth-db-1",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "auth-service",
+    "Name": "eduenroll-phase2-auth-service-1",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "config-server",
+    "Name": "eduenroll-phase2-config-server-1",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "course-db",
+    "Name": "eduenroll-phase2-course-db-1",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "course-service",
+    "Name": "eduenroll-phase2-course-service-2",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "course-service",
+    "Name": "eduenroll-phase2-course-service-3",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "discovery-server",
+    "Name": "eduenroll-phase2-discovery-server-1",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "enrollment-db",
+    "Name": "eduenroll-phase2-enrollment-db-1",
+    "Health": "healthy",
+    "State": "running"
+  },
+  {
+    "Service": "enrollment-service",
+    "Name": "eduenroll-phase2-enrollment-service-1",
+    "Health": "healthy",
+    "State": "running"
+  }
+]

@@ -1,5 +1,6 @@
 package com.eduenroll.enrollment.controller;
 
+import com.eduenroll.enrollment.config.ApiSecurity;
 import com.eduenroll.enrollment.dto.EnrollmentRequest;
 import com.eduenroll.enrollment.dto.EnrollmentResponse;
 import com.eduenroll.enrollment.exception.CourseFullException;
@@ -13,8 +14,14 @@ import com.eduenroll.enrollment.service.EnrollmentService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.context.WebApplicationContext;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -31,11 +38,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@Import(ApiSecurity.class)
 @WebMvcTest(EnrollmentController.class)
 class EnrollmentControllerTest {
 
-    @Autowired
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
+
     private MockMvc mockMvc;
+
+    @BeforeEach
+    void authenticatedAdmin(WebApplicationContext context) {
+        when(jwtDecoder.decode("test-admin")).thenReturn(Jwt.withTokenValue("test-admin")
+                .header("alg", "RS256").subject("admin@example.com").claim("role", "ADMIN").build());
+        mockMvc = org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup(context)
+                .apply(org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity())
+                .defaultRequest(get("/").header(HttpHeaders.AUTHORIZATION, "Bearer test-admin"))
+                .build();
+    }
 
     @Autowired
     private ObjectMapper objectMapper;

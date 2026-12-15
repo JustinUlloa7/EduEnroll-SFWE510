@@ -1,4 +1,7 @@
-# EduEnroll Postman Collection
+# EduEnroll Phase 1 Postman Collection
+
+For the current secured stack, use the [Phase 2 demo instructions](../README.md#postman-demo).
+The instructions below describe the original direct-port Phase 1 stack.
 
 ## Import
 
@@ -20,8 +23,9 @@ docker compose up --build
 ```
 
 The Config Server is included in `docker-compose.yml` and serves the mounted native `config-repo/`.
-Wait for Course Service and Enrollment Service to become healthy before sending requests. For a
-non-Docker setup, follow the local service startup steps in the root [`README.md`](../README.md).
+Wait for Course Service and Enrollment Service to become healthy before sending requests.
+The [Phase 1 release README](https://github.com/JustinUlloa7/EduEnroll-SFWE510/blob/95f5683/README.md#running-locally-with-the-config-server)
+also documents the original host-process startup.
 
 To run the automated end-to-end scenario, open the collection's **Business Rule Tests** folder and
 choose **Run**. The folder creates unique courses and emails on each run, checks the service

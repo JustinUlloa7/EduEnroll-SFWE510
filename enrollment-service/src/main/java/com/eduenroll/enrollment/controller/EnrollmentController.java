@@ -5,6 +5,9 @@ import com.eduenroll.enrollment.dto.EnrollmentResponse;
 import com.eduenroll.enrollment.service.EnrollmentService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -28,17 +31,23 @@ public class EnrollmentController {
     }
 
     @GetMapping
-    public ResponseEntity<List<EnrollmentResponse>> getAllEnrollments() {
-        return ResponseEntity.ok(enrollmentService.getAllEnrollments());
+    public ResponseEntity<List<EnrollmentResponse>> getAllEnrollments(Authentication user) {
+        return ResponseEntity.ok(enrollmentService.getAllEnrollments().stream()
+                .filter(enrollment -> canAccess(user, enrollment.studentEmail()))
+                .toList());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<EnrollmentResponse> getEnrollmentById(@PathVariable Long id) {
-        return ResponseEntity.ok(enrollmentService.getEnrollmentById(id));
+    public ResponseEntity<EnrollmentResponse> getEnrollmentById(@PathVariable Long id, Authentication user) {
+        EnrollmentResponse enrollment = enrollmentService.getEnrollmentById(id);
+        requireAccess(user, enrollment.studentEmail());
+        return ResponseEntity.ok(enrollment);
     }
 
     @PostMapping
-    public ResponseEntity<EnrollmentResponse> createEnrollment(@Valid @RequestBody EnrollmentRequest request) {
+    public ResponseEntity<EnrollmentResponse> createEnrollment(@Valid @RequestBody EnrollmentRequest request,
+                                                                Authentication user) {
+        requireAccess(user, request.studentEmail());
         EnrollmentResponse created = enrollmentService.createEnrollment(request);
         return ResponseEntity.created(URI.create("/enrollments/" + created.id())).body(created);
     }
@@ -53,5 +62,20 @@ public class EnrollmentController {
     public ResponseEntity<Void> deleteEnrollment(@PathVariable Long id) {
         enrollmentService.deleteEnrollment(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private static void requireAccess(Authentication user, String email) {
+        if (!canAccess(user, email)) {
+            throw new AccessDeniedException("Enrollment belongs to another user");
+        }
+    }
+
+    private static boolean canAccess(Authentication user, String email) {
+        if (user == null) {
+            return false;
+        }
+        return user.getAuthorities().stream().anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()))
+                || (user instanceof JwtAuthenticationToken token
+                    && email.equalsIgnoreCase(token.getToken().getSubject()));
     }
 }
