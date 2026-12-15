@@ -11,8 +11,8 @@ Spring Cloud Config Server for EduEnroll Phase 1, package `com.eduenroll.config`
   (`course-service`, `enrollment-service`) are unaffected because they only ever talk to this
   service's HTTP API.
 
-See the repository root `README.md` — sections **Configuration** and
-**Running locally with the Config Server** — for full details and exact run commands.
+See [Start the Docker stack](../README.md#start-the-docker-stack) in the root README
+for the Phase 2 stack, including the Config Server.
 
 ## Build and test
 

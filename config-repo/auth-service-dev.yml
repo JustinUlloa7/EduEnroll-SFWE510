@@ -1,0 +1,5 @@
+app:
+  environment: DEVELOPMENT
+auth:
+  expose-reset-token: true
+  database: auth_dev

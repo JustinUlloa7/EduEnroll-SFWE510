@@ -4,7 +4,7 @@ services:
   config-server:
     build: ./config-server
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"
     environment:
       # Native filesystem backend serving the mounted ./config-repo.
       # To switch to a Git backend later, change only this service's config.
@@ -20,10 +20,6 @@ services:
 
   course-db:
     image: postgres:18
-    # Published to localhost so course-service can also be run on the host
-    # with DB_HOST=localhost.
-    ports:
-      - "5432:5432"
     environment:
       POSTGRES_DB: course_dev
       POSTGRES_USER: ${COURSE_DB_USER}
@@ -32,24 +28,26 @@ services:
       - course-db-data:/var/lib/postgresql
       - ./db-init/course-db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${COURSE_DB_USER} -d course_dev"]
+      test: ["CMD-SHELL", 'pg_isready -h localhost -U "$$POSTGRES_USER" -d course_dev']
       interval: 5s
       timeout: 5s
       retries: 10
 
   course-service:
     build: ./course-service
-    ports:
-      - "8081:8081"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_JWK_SET_URI: http://auth-service:8083/auth/jwks
       DB_HOST: course-db
       DB_PORT: "5432"
       DB_USER: ${COURSE_DB_USER}
       DB_PASSWORD: ${COURSE_DB_PASSWORD}
     depends_on:
       config-server:
+        condition: service_healthy
+      discovery-server:
         condition: service_healthy
       course-db:
         condition: service_healthy
@@ -62,10 +60,6 @@ services:
 
   enrollment-db:
     image: postgres:18
-    # Published on a different host port so it can be reached from the host
-    # with DB_HOST=localhost DB_PORT=5433.
-    ports:
-      - "5433:5432"
     environment:
       POSTGRES_DB: enrollment_dev
       POSTGRES_USER: ${ENROLLMENT_DB_USER}
@@ -74,25 +68,26 @@ services:
       - enrollment-db-data:/var/lib/postgresql
       - ./db-init/enrollment-db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${ENROLLMENT_DB_USER} -d enrollment_dev"]
+      test: ["CMD-SHELL", 'pg_isready -h localhost -U "$$POSTGRES_USER" -d enrollment_dev']
       interval: 5s
       timeout: 5s
       retries: 10
 
   enrollment-service:
     build: ./enrollment-service
-    ports:
-      - "8082:8082"
     environment:
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       CONFIG_SERVER_URL: http://config-server:8888
-      COURSE_SERVICE_URL: http://course-service:8081
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_JWK_SET_URI: http://auth-service:8083/auth/jwks
       DB_HOST: enrollment-db
       DB_PORT: "5432"
       DB_USER: ${ENROLLMENT_DB_USER}
       DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD}
     depends_on:
       config-server:
+        condition: service_healthy
+      discovery-server:
         condition: service_healthy
       enrollment-db:
         condition: service_healthy
@@ -105,6 +100,106 @@ services:
       retries: 10
       start_period: 30s
 
+  discovery-server:
+    build: ./discovery-server
+    ports:
+      - "127.0.0.1:8761:8761"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      CONFIG_SERVER_URL: http://config-server:8888
+    depends_on:
+      config-server:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8761/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  auth-db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: ${AUTH_DB_USER}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD}
+    volumes:
+      - auth-db-data:/var/lib/postgresql
+      - ./db-init/auth-db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -h localhost -U "$$POSTGRES_USER" -d auth_db']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  auth-service:
+    build: ./auth-service
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      DB_HOST: auth-db
+      DB_USER: ${AUTH_DB_USER}
+      DB_PASSWORD: ${AUTH_DB_PASSWORD}
+      AUTH_ADMIN_EMAIL: ${AUTH_ADMIN_EMAIL:-}
+      AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:-}
+      JWT_PRIVATE_KEY_PATH: /run/keys/private.pem
+      JWT_PUBLIC_KEY_PATH: /run/keys/public.pem
+    volumes:
+      - type: bind
+        source: ${JWT_PRIVATE_KEY_FILE:-./.secrets/jwt-private.pem}
+        target: /run/keys/private.pem
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${JWT_PUBLIC_KEY_FILE:-./.secrets/jwt-public.pem}
+        target: /run/keys/public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      auth-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 25s
+
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      JWT_JWK_SET_URI: http://auth-service:8083/auth/jwks
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      course-service:
+        condition: service_healthy
+      enrollment-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
 volumes:
   course-db-data:
   enrollment-db-data:
+  auth-db-data:

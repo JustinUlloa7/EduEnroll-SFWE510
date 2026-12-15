@@ -1,0 +1,11 @@
+Stop requested at 2026-12-15T15:07:54Z
+Stopped Course instance: 6db0240a1eb8
+Gatling progress immediately before stop:
+2026-12-15 15:07:53 GMT                                                                              10s elapsed
+> List courses through Gateway                                                       |       317 |       317 |         0
+Both remaining replicas confirmed during Gatling at 2026-12-15T15:08:05Z
+   5 bcf5631d2a9a
+   7 e54f7c67e852
+Gatling progress after stop:
+2026-12-15 15:08:03 GMT                                                                              20s elapsed
+> List courses through Gateway                                                       |       862 |       802 |        60

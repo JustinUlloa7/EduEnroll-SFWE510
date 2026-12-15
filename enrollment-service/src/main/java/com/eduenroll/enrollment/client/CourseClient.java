@@ -31,6 +31,12 @@ public class CourseClient {
         } catch (ResourceAccessException ex) {
             throw new CourseServiceUnavailableException(
                     "Course Service is unreachable while looking up course " + courseId, ex);
+        } catch (IllegalStateException ex) {
+            // BlockingLoadBalancerClient signals an empty registry with this exception.
+            if (!"No instances available for course-service".equals(ex.getMessage())) {
+                throw ex;
+            }
+            throw new CourseServiceUnavailableException("No Course Service instance is available", ex);
         }
     }
 }

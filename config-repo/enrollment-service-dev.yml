@@ -38,6 +38,6 @@ info:
     environment: ${app.environment}
 
 course-service:
-  url: ${COURSE_SERVICE_URL:http://course-service:8081}
+  url: http://course-service
   connect-timeout: 2000
   read-timeout: 3000
