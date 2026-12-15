@@ -1,0 +1,43 @@
+# Enrollment Service - prod profile
+# Served by the Config Server (native filesystem backend) at /enrollment-service/prod
+#
+# ddl-auto note: same rationale as course-service-prod.yml - "update" is used for Phase 1 so the
+# demo works without a migration tool; revisit once Flyway/Liquibase is introduced.
+app:
+  environment: PRODUCTION
+
+server:
+  port: 8082
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:enrollment-db}:${DB_PORT:5432}/enrollment_prod
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+
+logging:
+  level:
+    root: WARN
+    com.eduenroll: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  info:
+    env:
+      enabled: true
+
+info:
+  app:
+    environment: ${app.environment}
+
+course-service:
+  url: ${COURSE_SERVICE_URL:http://course-service:8081}
+  connect-timeout: 2000
+  read-timeout: 3000

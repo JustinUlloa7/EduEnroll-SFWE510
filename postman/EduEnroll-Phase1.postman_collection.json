@@ -1,0 +1,476 @@
+{
+  "info": {
+    "name": "EduEnroll - Phase 1",
+    "description": "Phase 1 Course Service and Enrollment Service API requests, CRUD examples, and repeatable business-rule tests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "courseBaseUrl", "value": "http://localhost:8081", "type": "string" },
+    { "key": "enrollmentBaseUrl", "value": "http://localhost:8082", "type": "string" },
+    { "key": "courseId", "value": "", "type": "string" },
+    { "key": "enrollmentId", "value": "", "type": "string" },
+    { "key": "runId", "value": "", "type": "string" },
+    { "key": "openCourseId", "value": "", "type": "string" },
+    { "key": "closedCourseId", "value": "", "type": "string" },
+    { "key": "firstEnrollmentId", "value": "", "type": "string" },
+    { "key": "enrollmentId2", "value": "", "type": "string" },
+    { "key": "reenrolledEnrollmentId", "value": "", "type": "string" },
+    { "key": "runManual503", "value": "false", "type": "string" }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const requestName = pm.info.requestName;",
+          "if (requestName === 'Create Course' || requestName === 'Setup: create OPEN course (capacity 2)') {",
+          "  const runId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);",
+          "  pm.collectionVariables.set('runId', runId);",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const contracts = {",
+          "  'Create Course': { status: 201, resource: 'course', statusValue: 'OPEN', path: '/courses/' },",
+          "  'Get All Courses': { status: 200, list: 'courses' },",
+          "  'Get Course By ID': { status: 200, resource: 'course', storedId: 'courseId' },",
+          "  'Update Course': { status: 200, resource: 'course', statusValue: 'OPEN' },",
+          "  'Create Enrollment': { status: 201, resource: 'enrollment', statusValue: 'ACTIVE', path: '/enrollments/', courseIdKey: 'courseId' },",
+          "  'Get All Enrollments': { status: 200, list: 'enrollments' },",
+          "  'Get Enrollment By ID': { status: 200, resource: 'enrollment', storedId: 'enrollmentId', courseIdKey: 'courseId' },",
+          "  'Update Enrollment': { status: 200, resource: 'enrollment', statusValue: 'CANCELLED', courseIdKey: 'courseId' },",
+          "  'Delete Enrollment': { status: 204 },",
+          "  'Delete Course': { status: 204 },",
+          "  'Setup: create OPEN course (capacity 2)': { status: 201, resource: 'course', statusValue: 'OPEN', capacity: 2, path: '/courses/' },",
+          "  'Enroll in Open Course': { status: 201, resource: 'enrollment', statusValue: 'ACTIVE', path: '/enrollments/', courseIdKey: 'openCourseId' },",
+          "  'Duplicate Enrollment': { status: 409, messageContains: 'already exists' },",
+          "  'Enroll second student': { status: 201, resource: 'enrollment', statusValue: 'ACTIVE', path: '/enrollments/', courseIdKey: 'openCourseId' },",
+          "  'Course At Capacity (student #3)': { status: 409, messageContains: 'has reached its capacity' },",
+          "  'Setup: create CLOSED course': { status: 201, resource: 'course', statusValue: 'CLOSED', path: '/courses/' },",
+          "  'Enroll in Closed Course': { status: 409, messageContains: 'not open' },",
+          "  'Invalid Course ID': { status: 404, messageContains: 'not found' },",
+          "  'Validation failure (missing/invalid email)': { status: 400, field: 'studentEmail' },",
+          "  'Cancel enrollment': { status: 200, resource: 'enrollment', statusValue: 'CANCELLED', courseIdKey: 'openCourseId' },",
+          "  'Re-enrolling student after cancellation': { status: 201, resource: 'enrollment', statusValue: 'ACTIVE', path: '/enrollments/', courseIdKey: 'openCourseId' },",
+          "  'Cleanup: delete first enrollment': { status: 204 },",
+          "  'Cleanup: delete second enrollment': { status: 204 },",
+          "  'Cleanup: delete re-enrollment': { status: 204 },",
+          "  'Cleanup: delete OPEN course': { status: 204 },",
+          "  'Cleanup: delete CLOSED course': { status: 204 },",
+          "  'MANUAL: Course Service unavailable (503)': { status: 503 }",
+          "};",
+          "const contract = contracts[pm.info.requestName];",
+          "pm.test('Request has an expected response contract', function () {",
+          "  pm.expect(contract, 'Add an expected contract for ' + pm.info.requestName).to.exist;",
+          "});",
+          "if (contract) {",
+          "  pm.test('HTTP status is ' + contract.status, function () {",
+          "    pm.response.to.have.status(contract.status);",
+          "  });",
+          "  if (contract.status === 204) {",
+          "    pm.test('DELETE response has no content', function () {",
+          "      pm.expect(pm.response.text()).to.eql('');",
+          "    });",
+          "  } else {",
+          "    const body = pm.response.json();",
+          "    if (contract.status >= 400) {",
+          "      pm.test('Error body includes status and message', function () {",
+          "        pm.expect(body.status).to.eql(contract.status);",
+          "        pm.expect(body.message).to.be.a('string').and.not.empty;",
+          "      });",
+          "      if (contract.messageContains) {",
+          "        pm.test('Error message explains the business rule', function () {",
+          "          pm.expect(body.message.toLowerCase()).to.include(contract.messageContains);",
+          "        });",
+          "      }",
+          "      if (contract.field) {",
+          "        pm.test('Validation error identifies the invalid field', function () {",
+          "          pm.expect(body.fieldErrors).to.have.property(contract.field);",
+          "        });",
+          "      }",
+          "    }",
+          "    if (contract.list) {",
+          "      pm.test('Response body is an array', function () {",
+          "        pm.expect(body).to.be.an('array');",
+          "      });",
+          "    }",
+          "    if (contract.resource) {",
+          "      pm.test('Response includes the expected resource fields', function () {",
+          "        pm.expect(body.id).to.be.a('number');",
+          "        if (contract.resource === 'course') {",
+          "          pm.expect(body.courseCode).to.be.a('string');",
+          "          pm.expect(body.title).to.be.a('string');",
+          "          pm.expect(body).to.have.property('description');",
+          "          pm.expect(body.instructor).to.be.a('string');",
+          "          pm.expect(body.capacity).to.be.a('number');",
+          "          if (contract.statusValue) pm.expect(body.status).to.eql(contract.statusValue);",
+          "        } else {",
+          "          pm.expect(body.courseId).to.be.a('number');",
+          "          pm.expect(body.studentName).to.be.a('string');",
+          "          pm.expect(body.studentEmail).to.be.a('string');",
+          "          pm.expect(body.enrollmentDate).to.be.a('string');",
+          "          if (contract.statusValue) pm.expect(body.status).to.eql(contract.statusValue);",
+          "        }",
+          "        if (contract.capacity) pm.expect(body.capacity).to.eql(contract.capacity);",
+          "        if (contract.courseIdKey) pm.expect(body.courseId).to.eql(Number(pm.collectionVariables.get(contract.courseIdKey)));",
+          "        if (contract.storedId) pm.expect(String(body.id)).to.eql(pm.collectionVariables.get(contract.storedId));",
+          "      });",
+          "    }",
+          "    if (contract.status === 201) {",
+          "      pm.test('201 response includes a Location header', function () {",
+          "        pm.expect(pm.response.headers.get('Location')).to.include(contract.path + body.id);",
+          "      });",
+          "      if (pm.info.requestName === 'Create Course') pm.collectionVariables.set('courseId', body.id);",
+          "      if (pm.info.requestName === 'Create Enrollment') pm.collectionVariables.set('enrollmentId', body.id);",
+          "      if (pm.info.requestName === 'Setup: create OPEN course (capacity 2)') pm.collectionVariables.set('openCourseId', body.id);",
+          "      if (pm.info.requestName === 'Setup: create CLOSED course') pm.collectionVariables.set('closedCourseId', body.id);",
+          "      if (pm.info.requestName === 'Enroll in Open Course') {",
+          "        pm.collectionVariables.set('firstEnrollmentId', body.id);",
+          "        pm.collectionVariables.set('enrollmentId', body.id);",
+          "      }",
+          "      if (pm.info.requestName === 'Enroll second student') pm.collectionVariables.set('enrollmentId2', body.id);",
+          "      if (pm.info.requestName === 'Re-enrolling student after cancellation') pm.collectionVariables.set('reenrolledEnrollmentId', body.id);",
+          "    }",
+          "  }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Course Service",
+      "description": "CRUD examples. Run Create Course first; collection scripts save its ID for the following requests.",
+      "item": [
+        {
+          "name": "Create Course",
+          "description": "Creates an OPEN course and saves the returned ID as courseId. The run-specific courseCode makes repeat runs safe.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"SFWE-510-{{runId}}\",\n  \"title\": \"Cloud Native Software Development\",\n  \"description\": \"Cloud-native systems and microservices\",\n  \"instructor\": \"Tomas Cerny\",\n  \"capacity\": 2,\n  \"status\": \"OPEN\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{courseBaseUrl}}/courses"
+          }
+        },
+        {
+          "name": "Get All Courses",
+          "description": "Lists all courses and verifies that the response is a JSON array.",
+          "request": { "method": "GET", "header": [], "url": "{{courseBaseUrl}}/courses" }
+        },
+        {
+          "name": "Get Course By ID",
+          "description": "Fetches the course created by Create Course using the saved courseId.",
+          "request": { "method": "GET", "header": [], "url": "{{courseBaseUrl}}/courses/{{courseId}}" }
+        },
+        {
+          "name": "Update Course",
+          "description": "Updates the saved course using the CourseRequest DTO fields.",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"SFWE-510-{{runId}}\",\n  \"title\": \"Cloud Native Software Development\",\n  \"description\": \"Cloud-native systems and microservices (updated)\",\n  \"instructor\": \"Tomas Cerny\",\n  \"capacity\": 2,\n  \"status\": \"OPEN\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{courseBaseUrl}}/courses/{{courseId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Enrollment Service",
+      "description": "CRUD examples. Create Course first so courseId references a live course; Update Enrollment demonstrates cancellation before hard deletion.",
+      "item": [
+        {
+          "name": "Create Enrollment",
+          "description": "Creates an ACTIVE enrollment for courseId and saves the returned ID as enrollmentId.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"studentName\": \"CRUD Student\",\n  \"studentEmail\": \"crud-{{runId}}@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Get All Enrollments",
+          "description": "Lists enrollments and verifies that the response is a JSON array.",
+          "request": { "method": "GET", "header": [], "url": "{{enrollmentBaseUrl}}/enrollments" }
+        },
+        {
+          "name": "Get Enrollment By ID",
+          "description": "Fetches the enrollment created by Create Enrollment using the saved enrollmentId.",
+          "request": { "method": "GET", "header": [], "url": "{{enrollmentBaseUrl}}/enrollments/{{enrollmentId}}" }
+        },
+        {
+          "name": "Update Enrollment",
+          "description": "Cancels the enrollment with PUT status=CANCELLED. courseId is required by the DTO and remains unchanged.",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{courseId}},\n  \"studentName\": \"CRUD Student\",\n  \"studentEmail\": \"crud-{{runId}}@example.com\",\n  \"status\": \"CANCELLED\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments/{{enrollmentId}}"
+          }
+        },
+        {
+          "name": "Delete Enrollment",
+          "description": "Hard-deletes the enrollment created by Create Enrollment.",
+          "request": { "method": "DELETE", "header": [], "url": "{{enrollmentBaseUrl}}/enrollments/{{enrollmentId}}" }
+        }
+      ]
+    },
+    {
+      "name": "CRUD Cleanup",
+      "description": "Run after the Enrollment Service CRUD requests; the enrollment is removed before its course.",
+      "item": [
+        {
+          "name": "Delete Course",
+          "description": "Hard-deletes the course created by Create Course. Keep this after Delete Enrollment because course deletion with enrollments has no defined rule.",
+          "request": { "method": "DELETE", "header": [], "url": "{{courseBaseUrl}}/courses/{{courseId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Business Rule Tests",
+      "description": "Cross-service flow: POST /enrollments -> Enrollment Service -> GET /courses/{id} on Course Service -> course exists and OPEN -> enrollment saved. The steps below create their own run-specific courses and enrollments.",
+      "item": [
+        {
+          "name": "Setup: create OPEN course (capacity 2)",
+          "description": "Creates a unique OPEN course for this run and saves its ID as openCourseId.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"POSTMAN-OPEN-{{runId}}\",\n  \"title\": \"Postman Open Course\",\n  \"description\": \"Business rule test course\",\n  \"instructor\": \"EduEnroll Demo\",\n  \"capacity\": 2,\n  \"status\": \"OPEN\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{courseBaseUrl}}/courses"
+          }
+        },
+        {
+          "name": "Enroll in Open Course",
+          "description": "Enrolls student #1 in openCourseId; expects 201 and stores the new enrollment ID.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{openCourseId}},\n  \"studentName\": \"Student One\",\n  \"studentEmail\": \"student1-{{runId}}@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Duplicate Enrollment",
+          "description": "Resends the exact same body as Enroll in Open Course; expects 409 because an ACTIVE enrollment already exists.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{openCourseId}},\n  \"studentName\": \"Student One\",\n  \"studentEmail\": \"student1-{{runId}}@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Enroll second student",
+          "description": "Enrolls student #2; expects 201 and fills the capacity-2 course.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{openCourseId}},\n  \"studentName\": \"Student Two\",\n  \"studentEmail\": \"student2-{{runId}}@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Course At Capacity (student #3)",
+          "description": "Attempts to enroll student #3 after two ACTIVE enrollments; expects 409 with a capacity-related message.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{openCourseId}},\n  \"studentName\": \"Student Three\",\n  \"studentEmail\": \"student3-{{runId}}@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Setup: create CLOSED course",
+          "description": "Creates a unique CLOSED course; its ID is stored as closedCourseId for the next test.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseCode\": \"POSTMAN-CLOSED-{{runId}}\",\n  \"title\": \"Postman Closed Course\",\n  \"description\": \"Closed-course business rule test\",\n  \"instructor\": \"EduEnroll Demo\",\n  \"capacity\": 5,\n  \"status\": \"CLOSED\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{courseBaseUrl}}/courses"
+          }
+        },
+        {
+          "name": "Enroll in Closed Course",
+          "description": "Attempts enrollment in closedCourseId; expects 409 with a not-open message.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{closedCourseId}},\n  \"studentName\": \"Closed Course Student\",\n  \"studentEmail\": \"closed-{{runId}}@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Invalid Course ID",
+          "description": "Attempts enrollment for a course ID that does not exist; expects the Course Service 404 to be returned.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": 999999,\n  \"studentName\": \"Missing Course Student\",\n  \"studentEmail\": \"missing-course-{{runId}}@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Validation failure (missing/invalid email)",
+          "description": "Sends a malformed email address; expects 400 and fieldErrors.studentEmail.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{openCourseId}},\n  \"studentName\": \"Invalid Email Student\",\n  \"studentEmail\": \"not-an-email\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Cancel enrollment",
+          "description": "Updates student #1 to CANCELLED; expects 200. CANCELLED enrollments do not count toward capacity.",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{openCourseId}},\n  \"studentName\": \"Student One\",\n  \"studentEmail\": \"student1-{{runId}}@example.com\",\n  \"status\": \"CANCELLED\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments/{{firstEnrollmentId}}"
+          }
+        },
+        {
+          "name": "Re-enrolling student after cancellation",
+          "description": "Submits the same student/course after cancellation; expects 201 because cancelled enrollments do not block re-enrollment.",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": {{openCourseId}},\n  \"studentName\": \"Student One\",\n  \"studentEmail\": \"student1-{{runId}}@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        },
+        {
+          "name": "Cleanup (optional)",
+          "description": "Deletes test enrollments before their courses. Skip this folder in the Runner if you want to inspect the records after the run.",
+          "item": [
+            {
+              "name": "Cleanup: delete first enrollment",
+              "description": "Hard-deletes the first (now cancelled) test enrollment.",
+              "request": { "method": "DELETE", "header": [], "url": "{{enrollmentBaseUrl}}/enrollments/{{firstEnrollmentId}}" }
+            },
+            {
+              "name": "Cleanup: delete second enrollment",
+              "description": "Hard-deletes student #2's test enrollment.",
+              "request": { "method": "DELETE", "header": [], "url": "{{enrollmentBaseUrl}}/enrollments/{{enrollmentId2}}" }
+            },
+            {
+              "name": "Cleanup: delete re-enrollment",
+              "description": "Hard-deletes the successful re-enrollment created after cancellation.",
+              "request": { "method": "DELETE", "header": [], "url": "{{enrollmentBaseUrl}}/enrollments/{{reenrolledEnrollmentId}}" }
+            },
+            {
+              "name": "Cleanup: delete OPEN course",
+              "description": "Deletes the OPEN test course after its test enrollments have been removed.",
+              "request": { "method": "DELETE", "header": [], "url": "{{courseBaseUrl}}/courses/{{openCourseId}}" }
+            },
+            {
+              "name": "Cleanup: delete CLOSED course",
+              "description": "Deletes the CLOSED test course; the rejected enrollment was never saved.",
+              "request": { "method": "DELETE", "header": [], "url": "{{courseBaseUrl}}/courses/{{closedCourseId}}" }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Manual / Resilience Demo",
+      "description": "Manual-only scenario, excluded from the automated test flow unless runManual503 is explicitly set to true.",
+      "item": [
+        {
+          "name": "MANUAL: Course Service unavailable (503)",
+          "description": "Manual demo only. Set the collection variable runManual503 to true, run `docker compose stop course-service`, send this request and expect 503, then run `docker compose start course-service` and reset runManual503 to false. The pre-request script skips this request by default so automated collection runs stay green.",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.collectionVariables.get('runManual503') !== 'true') {",
+                  "  pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"courseId\": 1,\n  \"studentName\": \"Resilience Demo Student\",\n  \"studentEmail\": \"resilience-demo@example.com\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{enrollmentBaseUrl}}/enrollments"
+          }
+        }
+      ]
+    }
+  ]
+}

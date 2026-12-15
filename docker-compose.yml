@@ -1,0 +1,110 @@
+name: eduenroll
+
+services:
+  config-server:
+    build: ./config-server
+    ports:
+      - "8888:8888"
+    environment:
+      # Native filesystem backend serving the mounted ./config-repo.
+      # To switch to a Git backend later, change only this service's config.
+      CONFIG_REPO_PATH: file:/config-repo
+    volumes:
+      - ./config-repo:/config-repo:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  course-db:
+    image: postgres:18
+    # Published to localhost so course-service can also be run on the host
+    # with DB_HOST=localhost.
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: course_dev
+      POSTGRES_USER: ${COURSE_DB_USER}
+      POSTGRES_PASSWORD: ${COURSE_DB_PASSWORD}
+    volumes:
+      - course-db-data:/var/lib/postgresql
+      - ./db-init/course-db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${COURSE_DB_USER} -d course_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  course-service:
+    build: ./course-service
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      CONFIG_SERVER_URL: http://config-server:8888
+      DB_HOST: course-db
+      DB_PORT: "5432"
+      DB_USER: ${COURSE_DB_USER}
+      DB_PASSWORD: ${COURSE_DB_PASSWORD}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      course-db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  enrollment-db:
+    image: postgres:18
+    # Published on a different host port so it can be reached from the host
+    # with DB_HOST=localhost DB_PORT=5433.
+    ports:
+      - "5433:5432"
+    environment:
+      POSTGRES_DB: enrollment_dev
+      POSTGRES_USER: ${ENROLLMENT_DB_USER}
+      POSTGRES_PASSWORD: ${ENROLLMENT_DB_PASSWORD}
+    volumes:
+      - enrollment-db-data:/var/lib/postgresql
+      - ./db-init/enrollment-db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ENROLLMENT_DB_USER} -d enrollment_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  enrollment-service:
+    build: ./enrollment-service
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      CONFIG_SERVER_URL: http://config-server:8888
+      COURSE_SERVICE_URL: http://course-service:8081
+      DB_HOST: enrollment-db
+      DB_PORT: "5432"
+      DB_USER: ${ENROLLMENT_DB_USER}
+      DB_PASSWORD: ${ENROLLMENT_DB_PASSWORD}
+    depends_on:
+      config-server:
+        condition: service_healthy
+      enrollment-db:
+        condition: service_healthy
+      course-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  course-db-data:
+  enrollment-db-data:

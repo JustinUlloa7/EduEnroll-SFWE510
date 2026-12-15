@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: ${CONFIG_REPO_PATH:file:../config-repo}
+        # Git backend example (Cerny suggested Git as the most reasonable approach for the
+        # class project). Switching from native to Git later is a small, isolated change to
+        # this file only - client services (course-service, enrollment-service) are unaffected
+        # because they only know about this Config Server's HTTP endpoint.
+        #
+        # git:
+        #   uri: https://github.com/JustinUlloa7/eduenroll-config-repo.git
+        #   default-label: main
+        #   search-paths: "."
+        #   clone-on-start: true
+
+server:
+  port: 8888
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

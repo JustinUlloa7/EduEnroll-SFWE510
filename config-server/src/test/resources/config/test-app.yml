@@ -1,0 +1,3 @@
+app:
+  environment: TEST
+  message: hello-from-config-server-test
